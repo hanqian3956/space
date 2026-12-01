@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>嵌入示例 - 只读预览 + 实时报警推送</title>
+  <link rel="stylesheet" href="mine-space/mine-space.css">
+  <style>
+    body { margin: 0; padding: 20px; background: #030712; color: #cbd5e1; font: 14px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif; }
+    h2 { margin: 0 0 12px; font-weight: 600; }
+    .box { height: 680px; border: 1px solid #1e3a5f; border-radius: 8px; overflow: hidden; }
+    .ctl { margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+    button { padding: 6px 14px; background: #0f2744; color: #cbd5e1; border: 1px solid #1e4a7a; border-radius: 4px; cursor: pointer; }
+    button:hover { border-color: #22d3ee; }
+    pre { background: #0b1220; padding: 10px; border-radius: 6px; font-size: 12px; max-height: 160px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>业务系统嵌入示例（readonly 预览模式）</h2>
+  <div class="ctl">
+    <button onclick="push(1)">推送 红色报警（瓦斯泵站）</button>
+    <button onclick="push(2)">推送 橙色报警（储煤棚）</button>
+    <button onclick="push(3)">推送 黄色报警（排土场）</button>
+    <button onclick="ms.clearAlarms()">全部消警</button>
+    <button onclick="ms.focusZone('ZONE-EXP')">定位 炸药库</button>
+    <button onclick="log(ms.getZoneStatus())">读取区域态势</button>
+  </div>
+  <div class="box" id="space"></div>
+  <pre id="log">事件日志…</pre>
+
+  <script src="mine-space/iso.js"></script>
+  <script src="mine-space/shapes.js"></script>
+  <script src="mine-space/mine-space.js"></script>
+  <script src="mine-space/demo-layout.js"></script>
+  <script>
+    function log(o) { document.getElementById('log').textContent = JSON.stringify(o, null, 2); }
+
+    // 实际项目中 layout 来自编辑器导出的 JSON（接口/文件），alarms 来自 WebSocket / 轮询
+    var layout = JSON.parse(localStorage.getItem('mine-space-layout-v3') || 'null') || MineSpace.demoLayout;
+    var ms = MineSpace.create('#space', {
+      mode: 'preview',
+      readonly: true,
+      layout: layout,
+      alarms: MineSpace.demoAlarms,
+      onSelectZone: function (info) { log({ event: 'onSelectZone', zoneId: info.zoneId, name: info.name, risk: info.riskName, alarms: info.alarms }); },
+      onAlarmClick: function (a) { log({ event: 'onAlarmClick', alarm: a }); },
+      onAlarmClear: function (a) { log({ event: 'onAlarmClear', alarm: a }); }
+    });
+
+    var zone = { 1: 'ZONE-GAS', 2: 'ZONE-SHED', 3: 'ZONE-DUMP' };
+    var type = { 1: '瓦斯浓度超限', 2: '温度异常/自燃预警', 3: '边坡位移超限' };
+    function push(lv) {
+      ms.addAlarm({ id: 'ws-' + Date.now(), zoneId: zone[lv], level: lv, type: type[lv], message: '来自业务系统推送', time: Date.now() });
+    }
+  </script>
+</body>
+</html>
